@@ -8,3 +8,15 @@ test('입력 검증: 문자열·공백·경계·trim', () => {
   assert.equal(validate('a'.repeat(RULES.maxLength)).text.length,RULES.maxLength)
   assert.ok(validate('a'.repeat(RULES.minLength-1)).error)
 })
+import { validUserCode, validDate, validateSubscription } from '../rules.js'
+test('구독 검증: 사용자 코드·날짜·이름·금액', () => {
+  assert.ok(validUserCode('abcd1')); for (const x of ['abc','a'.repeat(21),'ab cd','한글코드',undefined]) assert.ok(!validUserCode(x))
+  assert.ok(validDate('2028-02-29')); for (const x of ['2026-02-30','2026-13-01','2026-1-1',20260101]) assert.ok(!validDate(x))
+  const ok = { name:' 넷플릭스 ', amount:17000, nextBillingDate:'2026-12-01' }
+  assert.deepEqual(validateSubscription(ok).value, { name:'넷플릭스', amount:17000, billingCycle:'monthly', nextBillingDate:'2026-12-01' })
+  for (const name of ['', '   ', 'a'.repeat(31)]) assert.ok(validateSubscription({ ...ok, name }).error)
+  for (const amount of [0, -1, '1000', 1.5, 10000001]) assert.ok(validateSubscription({ ...ok, amount }).error)
+  assert.ok(validateSubscription({ ...ok, billingCycle:'weekly' }).error)
+  assert.ok(validateSubscription({}, true).error)
+  assert.deepEqual(validateSubscription({ amount:5000 }, true).value, { amount:5000 })
+})
