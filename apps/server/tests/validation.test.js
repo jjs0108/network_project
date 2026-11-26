@@ -13,7 +13,11 @@ test('구독 검증: 사용자 코드·날짜·이름·금액', () => {
   assert.ok(validUserCode('abcd1')); for (const x of ['abc','a'.repeat(21),'ab cd','한글코드',undefined]) assert.ok(!validUserCode(x))
   assert.ok(validDate('2028-02-29')); for (const x of ['2026-02-30','2026-13-01','2026-1-1',20260101]) assert.ok(!validDate(x))
   const ok = { name:' 넷플릭스 ', amount:17000, nextBillingDate:'2026-12-01' }
-  assert.deepEqual(validateSubscription(ok).value, { name:'넷플릭스', amount:17000, billingCycle:'monthly', nextBillingDate:'2026-12-01' })
+  assert.deepEqual(validateSubscription(ok).value, { name:'넷플릭스', amount:17000, billingCycle:'monthly', nextBillingDate:'2026-12-01', shareCount:1 })
+  assert.equal(validateSubscription({ ...ok, shareCount:5 }).value.shareCount, 5)
+  for (const shareCount of [0, 6, 11, 2.5, '3']) assert.ok(validateSubscription({ ...ok, shareCount }).error)
+  assert.deepEqual(validateSubscription({ shareCount:3 }, true).value, { shareCount:3 })
+  assert.equal(validateSubscription({ ...ok, shareCount:null }).value.shareCount, 1) // 빈 값은 혼자(1)
   for (const name of ['', '   ', 'a'.repeat(31)]) assert.ok(validateSubscription({ ...ok, name }).error)
   for (const amount of [0, -1, '1000', 1.5, 10000001]) assert.ok(validateSubscription({ ...ok, amount }).error)
   assert.ok(validateSubscription({ ...ok, billingCycle:'weekly' }).error)

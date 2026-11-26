@@ -49,7 +49,7 @@ app.post('/api/records',async(req,res) => {
 // ── 005 구독 API (spec.md 4절) ──
 // 날짜는 한국 기준 "오늘"로 계산한다(DB 컨테이너 시간대와 무관하게).
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: process.env.APP_TZ || 'Asia/Seoul' }).format(new Date())
-const SUB_COLS = `id::text, name, amount, billing_cycle AS "billingCycle", next_billing_date::text AS "nextBillingDate",
+const SUB_COLS = `id::text, name, amount, billing_cycle AS "billingCycle", share_count AS "shareCount", next_billing_date::text AS "nextBillingDate",
   status, remind_on::text AS "remindOn", remind_count AS "remindCount", notified_at AS "notifiedAt",
   decided_at AS "decidedAt", created_at AS "createdAt", updated_at AS "updatedAt"`
 const validId = id => /^\d{1,18}$/.test(id)
@@ -81,8 +81,8 @@ app.post('/api/subscriptions', async (req, res) => {
   if (v.error) return res.status(400).json({ error: v.error })
   const s = v.value
   try {
-    const r = await pool.query(`INSERT INTO subscriptions(user_code,name,amount,billing_cycle,next_billing_date)
-      VALUES($1,$2,$3,$4,$5) RETURNING ${SUB_COLS}`, [req.userCode, s.name, s.amount, s.billingCycle, s.nextBillingDate])
+    const r = await pool.query(`INSERT INTO subscriptions(user_code,name,amount,billing_cycle,next_billing_date,share_count)
+      VALUES($1,$2,$3,$4,$5,$6) RETURNING ${SUB_COLS}`, [req.userCode, s.name, s.amount, s.billingCycle, s.nextBillingDate, s.shareCount])
     res.status(201).json({ subscription: r.rows[0] })
   } catch (e) { res.status(503).json({ error: dbError(e) }) }
 })
@@ -99,9 +99,10 @@ app.patch('/api/subscriptions/:id', async (req, res) => {
         status=CASE WHEN $6::date IS DISTINCT FROM NULL AND $6::date <> next_billing_date THEN 'undecided' ELSE status END,
         remind_on=CASE WHEN $6::date IS DISTINCT FROM NULL AND $6::date <> next_billing_date THEN NULL ELSE remind_on END,
         remind_count=CASE WHEN $6::date IS DISTINCT FROM NULL AND $6::date <> next_billing_date THEN 0 ELSE remind_count END,
+        share_count=COALESCE($7,share_count),
         updated_at=now()
       WHERE id=$1 AND user_code=$2 RETURNING ${SUB_COLS}`,
-      [req.params.id, req.userCode, s.name ?? null, s.amount ?? null, s.billingCycle ?? null, s.nextBillingDate ?? null])
+      [req.params.id, req.userCode, s.name ?? null, s.amount ?? null, s.billingCycle ?? null, s.nextBillingDate ?? null, s.shareCount ?? null])
     if (!r.rowCount) return notFound(res)
     res.json({ subscription: r.rows[0] })
   } catch (e) { res.status(503).json({ error: dbError(e) }) }

@@ -9,7 +9,7 @@ export function validate(body) {
 }
 
 // 005 구독: 스펙 _docs/tasks/005-server-db/spec.md 3절 규칙
-export const SUB_RULES = Object.freeze({ nameMax: 30, amountMin: 1, amountMax: 10000000, cycles: ['monthly', 'yearly'], statuses: ['keep', 'cancel', 'hold'], dueDays: 3 })
+export const SUB_RULES = Object.freeze({ nameMax: 30, amountMin: 1, amountMax: 10000000, cycles: ['monthly', 'yearly'], statuses: ['keep', 'cancel', 'hold'], dueDays: 3, shareMin: 1, shareMax: 5 })
 export function validUserCode(code) { return typeof code === 'string' && /^[A-Za-z0-9]{4,20}$/.test(code) }
 export function validDate(s) {
   if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false
@@ -40,6 +40,12 @@ export function validateSubscription(b, partial = false) {
     if (!validDate(b.nextBillingDate)) return { error: '다음 결제일은 실제 있는 날짜(YYYY-MM-DD)로 입력하세요' }
     out.nextBillingDate = b.nextBillingDate
   }
-  if (partial && !Object.keys(out).length) return { error: '수정할 항목(name, amount, billingCycle, nextBillingDate)을 보내세요' }
+  // 006 N빵: 나눠 내는 인원(나 포함). 등록할 때 없으면 1
+  if (b.shareCount !== undefined || !partial) {
+    const n = b.shareCount ?? 1
+    if (!Number.isInteger(n) || n < SUB_RULES.shareMin || n > SUB_RULES.shareMax) return { error: `나눠 내는 인원은 ${SUB_RULES.shareMin}~${SUB_RULES.shareMax}명 사이의 정수로 입력하세요` }
+    out.shareCount = n
+  }
+  if (partial && !Object.keys(out).length) return { error: '수정할 항목(name, amount, billingCycle, nextBillingDate, shareCount)을 보내세요' }
   return { value: out }
 }
