@@ -1,6 +1,6 @@
 # 005 서버·DB 연동 검증 기록
 
-상태: 로컬 curl·화면 검증 완료 · 배포 검증 전
+상태: 로컬 curl·화면 검증 완료 · 배포 curl 검증 완료 · 배포 화면 확인 필요
 예시 성공 결과를 채워 넣지 않는다. 직접 실행해서 나온 결과만 적는다.
 
 | 항목 | 내용 |
@@ -57,11 +57,26 @@
 | C11 | 결제일 내일 등록 → 보류 → 새로고침 | 재알림 문구, 보류 버튼 없음 | 2026-11-26 본인이 로컬 화면에서 확인함 | ✅ |
 | C11 | 이름 비우고 등록 | 서버 400 메시지가 빨간 상자로 보임 | 2026-11-26 본인이 로컬 화면에서 확인함 | ✅ |
 
-## 3. 배포 검증 — 배포 후 기록
+## 3. 배포 검증
 
-| 날짜·환경·URL | 입력 | 기대 | 실제 결과·근거 | 판정 |
-|---|---|---|---|---|
-| | | | | ☐ |
+환경: 2026-12-01 19:05 KST · 화면 https://subscription-check-kappa.vercel.app (Vercel) · 서버 https://subscription-check-api.onrender.com (Render, `3ee7bd0`) · DB Neon(Singapore) · 모든 요청에 `Origin: 화면 주소`
+검증용 사용자 코드: `deployA1201`(본인), `deployB1201`(다른 사람)
+
+| 입력 | 기대 | 실제 결과·근거 | 판정 |
+|---|---|---|---|
+| CORS preflight (Origin = Vercel 주소, PATCH) | 허용 | `access-control-allow-origin: https://subscription-check-kappa.vercel.app` · methods에 PATCH·DELETE · headers에 X-User-Code | ✅ |
+| 화면 빌드에 들어간 서버 주소 | Render 주소 | Vercel JS 파일 안에 `https://subscription-check-api.onrender.com` | ✅ |
+| GET /health · /db-check | 최신 커밋 · Neon · 표 준비 | `subcheck-007` · `3ee7bd0` · `Neon` · `schemaReady: true` | ✅ |
+| 헤더 없이 요청 | 400 | 400 사용자 코드 메시지 | ✅ |
+| C4 이름 공백 / 31자 | 400, 행 추가 없음 | 400 · 400 · 행 수 0 → 0 | ✅ |
+| C5 금액 0 / -500 / "abc" | 400 | 400 · 400 · 400 | ✅ |
+| C6 2026-02-30 | 400 | 400 | ✅ |
+| C7 12-04(3일 뒤)·12-05(4일 뒤) → /due | 3일 뒤만 | /due에 12-04만 나옴 | ✅ |
+| C8 12-02(내일) → hold → /due | 다시 나옴 | `remindOn 2026-12-01` · /due에 나옴 | ✅ |
+| C9 다시 hold | 409 | 409 | ✅ |
+| C10 seen → hold → cancel | notified_at·decided_at 기록 | `notifiedAt 10:05:43.876Z` · `decidedAt 10:05:44.155Z → 44.972Z` (UTC) | ✅ |
+| C3 다른 코드 목록 / 다른 코드로 삭제 | 빈 목록 / 404 | 200 빈 목록 / 404 | ✅ |
+| C1·C2·C11 화면 (배포 주소에서 등록·새로고침·다른 브라우저·알림 창) | 로컬과 같음 |  | ☐ 직접 확인 |
 
 ## 4. 남은 한계
 
