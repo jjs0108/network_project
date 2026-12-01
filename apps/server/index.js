@@ -26,7 +26,9 @@ app.get('/db-check',async(req,res) => {
   try {
     if (!pool) throw Error('설정 없음')
     await pool.query('SELECT 1')
-    const schema = await pool.query("SELECT to_regclass('public.records') IS NOT NULL AS ready")
+    // 005~006 구조까지 적용됐는지: records 표 + subscriptions 표(share_count 열 포함)
+    const schema = await pool.query(`SELECT to_regclass('public.records') IS NOT NULL
+      AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='subscriptions' AND column_name='share_count') AS ready`)
     res.json({ ok:true, location:info.location, host:info.host, schemaReady:schema.rows[0].ready })
   } catch(e) { res.status(503).json({ ok:false, location:info.location, reason:dbError(e) }) }
 })
@@ -131,6 +133,25 @@ app.patch('/api/subscriptions/:id/status', async (req, res) => {
     const exists = await pool.query('SELECT 1 FROM subscriptions WHERE id=$1 AND user_code=$2', [req.params.id, req.userCode])
     if (!exists.rowCount) return notFound(res)
     res.status(409).json({ error: '재알림은 한 번뿐입니다. 유지 또는 해지 중 하나를 골라 주세요' })
+  } catch (e) { res.status(503).json({ error: dbError(e) }) }
+})
+// 007: 지난 결제일을 오늘 이후 첫 결제일로 넘긴다 (월간 1개월·연간 1년 단위, 시작일 기준으로 더해 말일 보존)
+app.post('/api/subscriptions/:id/rollover', async (req, res) => {
+  if (!validId(req.params.id)) return notFound(res)
+  try {
+    const r = await pool.query(`UPDATE subscriptions s SET
+        next_billing_date = (
+          SELECT (s.next_billing_date + n * CASE WHEN s.billing_cycle='yearly' THEN interval '1 year' ELSE interval '1 month' END)::date
+          FROM generate_series(1, 1200) AS n
+          WHERE s.next_billing_date + n * CASE WHEN s.billing_cycle='yearly' THEN interval '1 year' ELSE interval '1 month' END >= $3::date
+          ORDER BY n LIMIT 1),
+        status='undecided', remind_on=NULL, remind_count=0, updated_at=now()
+      WHERE id=$1 AND user_code=$2 AND next_billing_date < $3::date RETURNING ${SUB_COLS}`,
+      [req.params.id, req.userCode, today()])
+    if (r.rowCount) return res.json({ subscription: r.rows[0] })
+    const exists = await pool.query('SELECT 1 FROM subscriptions WHERE id=$1 AND user_code=$2', [req.params.id, req.userCode])
+    if (!exists.rowCount) return notFound(res)
+    res.status(409).json({ error: '아직 결제일이 지나지 않았습니다' })
   } catch (e) { res.status(503).json({ error: dbError(e) }) }
 })
 app.post('/api/subscriptions/:id/seen', async (req, res) => {

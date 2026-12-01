@@ -135,7 +135,7 @@ h1, h2, p { margin: 0; }
 .list-head h2 { font-size: 1.05rem; }
 .subs { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .sub {
-  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "av main dd" "av act act";
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "av main dd" "av past past" "av choice act";
   gap: 4px 12px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--card); box-shadow: var(--shadow);
 }
 .sub.cancel { opacity: .6; }
@@ -153,6 +153,17 @@ h1, h2, p { margin: 0; }
 .dday.calm { background: #eef1f6; color: var(--muted); }
 .dday.past { background: #f1f1f1; color: #9a9a9a; }
 .sub-actions { grid-area: act; display: flex; gap: 6px; justify-content: flex-end; }
+/* 007 선택 바꾸기 · 지난 결제일 */
+.choice { grid-area: choice; display: inline-flex; gap: 2px; padding: 3px; margin-top: 6px; background: #f1f3f8; border-radius: 9px; width: fit-content; }
+.choice button { padding: 4px 10px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: .78rem; font-weight: 700; }
+.choice button:hover:not(:disabled):not(.on) { color: var(--text); }
+.choice button.on { background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.choice button.keep.on { color: #15753f; }
+.choice button.cancel.on { color: #b4262b; }
+.choice button.hold.on { color: #8a5a00; }
+.past { grid-area: past; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fff4e5; color: #8a5a00; font-size: .82rem; }
+.past span { flex: 1 1 200px; }
+.past button { padding: 6px 12px; border: 0; border-radius: 8px; background: var(--warn); color: #fff; font-weight: 700; font-size: .8rem; }
 .sub-actions button { padding: 5px 12px; font-size: .8rem; }
 .badge { display: inline-block; vertical-align: 2px; margin-left: 4px; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #eef1f6; color: var(--muted); }
 .badge.keep { background: #ddf5e7; color: #15753f; }
@@ -166,6 +177,8 @@ h1, h2, p { margin: 0; }
   .gate { flex-direction: column; }
   .bell-panel { position: fixed; top: 62px; left: 12px; right: 12px; width: auto; }
   .chip { display: none; }
+  .sub { grid-template-areas: "av main dd" "av past past" "av choice choice" "av act act"; }
+  .sub-actions { justify-content: flex-start; }
 }
 
 /* 화면 아래 연결 상태 줄 (지우지 않는다) */

@@ -46,7 +46,8 @@ export default function StatusBar() {
     try {
       const d = await getJson('/db-check', { signal })
       const where = d.body?.location || 'DB'
-      if (d.ok) setDb({ state: 'ok', where, text: '연결됨' })
+      if (d.ok && d.body?.schemaReady === false) setDb({ state: 'fail', where, text: '연결됨 · 표가 없습니다. 마이그레이션을 확인하세요' })
+      else if (d.ok) setDb({ state: 'ok', where, text: '연결됨' })
       else setDb({ state: 'fail', where, text: d.body?.reason || `오류 ${d.status}` })
     } catch (err) {
       if (signal.aborted && signal.reason === 'unmount') return

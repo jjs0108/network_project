@@ -183,7 +183,15 @@ function Subscriptions({ code, onLogout }) {
     run(() => request(`/api/subscriptions/${s.id}`, { method: 'DELETE' }), '삭제했어요')
   }
 
+  function rollover(s) {
+    run(async () => {
+      const r = await request(`/api/subscriptions/${s.id}/rollover`, { method: 'POST' })
+      showToast(`다음 결제일을 ${prettyDate(r.subscription.nextBillingDate)}로 넘겼어요`)
+    })
+  }
+
   function decide(s, status) {
+    if (s.status === status) return
     const msg = { keep: '유지로 정했어요', cancel: '해지로 정했어요. 실제 서비스에서도 해지를 완료하세요', hold: '보류했어요. 결제 하루 전에 다시 알려 드릴게요' }[status]
     run(() => request(`/api/subscriptions/${s.id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }), msg)
   }
@@ -286,6 +294,22 @@ function Subscriptions({ code, onLogout }) {
                   {s.shareCount > 1 && <p className="share">{shareText(s)}</p>}
                 </div>
                 <span className={`dday ${urgency(n)}`}>{dLabel(n)}</span>
+                {n < 0 && s.status !== 'cancel' && (
+                  <div className="past">
+                    <span>결제일이 지났어요. 결제됐다면 다음 결제일로 넘겨야 다음 알림을 받을 수 있어요.</span>
+                    <button disabled={busy} onClick={() => rollover(s)}>다음 결제일로 넘기기</button>
+                  </div>
+                )}
+                <div className="choice" role="group" aria-label="유지·해지·보류 선택">
+                  {['keep', 'cancel', 'hold'].map((st) => {
+                    const holdUsed = st === 'hold' && s.status !== 'hold' && s.remindCount >= 1
+                    return (
+                      <button key={st} type="button" className={`${st} ${s.status === st ? 'on' : ''}`} aria-pressed={s.status === st}
+                        disabled={busy || holdUsed} title={holdUsed ? '재알림은 한 번뿐이라 다시 보류할 수 없어요' : undefined}
+                        onClick={() => decide(s, st)}>{STATUS_LABEL[st]}</button>
+                    )
+                  })}
+                </div>
                 <div className="sub-actions">
                   <button className="ghost" disabled={busy} onClick={() => startEdit(s)}>수정</button>
                   <button className="ghost danger-text" disabled={busy} onClick={() => remove(s)}>삭제</button>
